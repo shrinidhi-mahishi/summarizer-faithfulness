@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Summarizer + Faithfulness</title>
+  <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@700&family=Nunito+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#f3f6f8; --ink:#0b1220; --muted:#5b6b7c; --panel:#fff; --line:#d7e0ea; --ok:#047857; --bad:#b91c1c; --accent:#1e40af; }
+    *{box-sizing:border-box} body{margin:0;font-family:"Nunito Sans",sans-serif;background:radial-gradient(ellipse at 80% 0%,#bfdbfe66,transparent 40%),var(--bg);color:var(--ink);min-height:100vh}
+    header{max-width:920px;margin:0 auto;padding:2.3rem 1.5rem 1rem}
+    h1{font-family:"Libre Baskerville",serif;font-size:clamp(1.8rem,4vw,2.4rem);margin:0}
+    .tag{color:var(--muted);max-width:40rem;line-height:1.5;margin-top:.5rem}
+    main{max-width:920px;margin:0 auto;padding:0 1.5rem 3rem;display:grid;gap:1rem}
+    section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1.1rem}
+    textarea{width:100%;min-height:160px;border:1px solid var(--line);border-radius:8px;padding:.7rem;font:inherit}
+    button{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:.55rem 1rem;font-weight:600;cursor:pointer;font:inherit;margin:.5rem .35rem 0 0}
+    button.secondary{background:#e2e8f0;color:var(--ink)}
+    .badge{display:inline-block;padding:.2rem .55rem;border-radius:6px;font-family:"IBM Plex Mono",monospace;font-size:.78rem}
+    .PASS{background:#ecfdf5;color:var(--ok)} .FAIL{background:#fef2f2;color:var(--bad)}
+    pre{white-space:pre-wrap;font-family:"IBM Plex Mono",monospace;font-size:.8rem;line-height:1.45;background:#f8fafc;padding:.8rem;border-radius:8px}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Summarizer + Faithfulness</h1>
+    <p class="tag">Generate a summary, then gate it with entity/number grounding and sentence-support checks — catch hallucinations before they ship.</p>
+  </header>
+  <main>
+    <section>
+      <textarea id="text"></textarea>
+      <label style="display:flex;align-items:center;gap:.4rem;margin-top:.5rem;font-size:.9rem;color:var(--muted)">
+        <input id="hallu" type="checkbox" /> Inject hallucination (demo FAIL path)
+      </label>
+      <button class="secondary" id="sample" type="button">Sample</button>
+      <button id="go" type="button">Summarize &amp; gate</button>
+    </section>
+    <section>
+      <h2 style="margin:0 0 .5rem;font-size:1rem">Summary</h2>
+      <pre id="sum">—</pre>
+      <div style="margin-top:.7rem">Faithfulness: <span id="status" class="badge">—</span></div>
+      <pre id="gate"></pre>
+    </section>
+  </main>
+  <script>
+    document.getElementById("sample").onclick = async () => {
+      document.getElementById("text").value = (await (await fetch("/api/sample")).json()).text;
+    };
+    document.getElementById("go").onclick = async () => {
+      const d = await (await fetch("/api/summarize", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({
+          text: document.getElementById("text").value,
+          inject_hallucination: document.getElementById("hallu").checked
+        })
+      })).json();
+      document.getElementById("sum").textContent = d.summary;
+      const st = document.getElementById("status");
+      st.className = "badge " + d.faithfulness.status;
+      st.textContent = d.faithfulness.status;
+      document.getElementById("gate").textContent = JSON.stringify(d.faithfulness, null, 2);
+    };
+    document.getElementById("sample").click();
+  </script>
+</body>
+</html>
